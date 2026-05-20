@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0a0a0f">
+<meta name="description" content="คำนวณแผนการลงทุน 10 ปี เปรียบเทียบผลตอบแทนแต่ละประเภท">
+<title>แผนลงทุน 10 ปี</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0a0f;
+    --surface: #13131a;
+    --surface2: #1c1c26;
+    --border: rgba(255,255,255,0.07);
+    --text: #f0efe8;
+    --muted: rgba(240,239,232,0.45);
+    --accent: #c8f060;
+    --accent2: #60d4f0;
+    --font-body: 'Sarabun', sans-serif;
+    --font-mono: 'Space Mono', monospace;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 16px;
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+
+  .grain {
+    position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    background-size: 200px;
+    opacity: 0.4;
+  }
+
+  .wrap { max-width: 760px; margin: 0 auto; padding: 3rem 1.5rem 4rem; position: relative; z-index: 1; }
+
+  header { margin-bottom: 3rem; }
+  .eyebrow { font-family: var(--font-mono); font-size: 11px; color: var(--accent); letter-spacing: 0.15em; text-transform: uppercase; margin-bottom: 0.75rem; }
+  h1 { font-size: clamp(2rem, 5vw, 3rem); font-weight: 600; line-height: 1.15; }
+  h1 span { color: var(--accent); }
+  .subtitle { color: var(--muted); font-size: 15px; margin-top: 0.5rem; }
+
+  .inputs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem; }
+  @media (max-width: 500px) { .inputs-grid { grid-template-columns: 1fr; } }
+
+  .field label {
+    display: block; font-size: 12px; font-family: var(--font-mono);
+    color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 8px;
+  }
+  .field input[type="number"] {
+    width: 100%; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 12px 14px; color: var(--text);
+    font-family: var(--font-mono); font-size: 16px; outline: none;
+    transition: border-color 0.2s;
+  }
+  .field input[type="number"]:focus { border-color: var(--accent); }
+  .field input[type="number"]::-webkit-inner-spin-button { opacity: 0.3; }
+
+  .slider-row { margin-bottom: 1.5rem; }
+  .slider-row .label-row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+  .slider-row .label-row span:first-child { font-family: var(--font-mono); font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+  .slider-row .label-row span:last-child { font-family: var(--font-mono); font-size: 20px; color: var(--accent); font-weight: 700; }
+
+  input[type="range"] {
+    -webkit-appearance: none; width: 100%; height: 4px;
+    background: var(--surface2); border-radius: 2px; outline: none; cursor: pointer;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 20px; height: 20px; border-radius: 50%;
+    background: var(--accent); cursor: pointer; transition: transform 0.15s;
+  }
+  input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+
+  .toggles { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 2rem; }
+  .toggle-btn {
+    display: flex; align-items: center; gap: 7px; padding: 7px 14px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 100px;
+    cursor: pointer; transition: all 0.2s; font-size: 13px; font-family: var(--font-body);
+    color: var(--muted); user-select: none;
+  }
+  .toggle-btn.active { border-color: var(--accent); color: var(--text); background: var(--surface2); }
+  .toggle-btn .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 2rem; }
+  .card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    padding: 1rem 1.1rem; transition: border-color 0.2s;
+  }
+  .card:hover { border-color: rgba(255,255,255,0.15); }
+  .card-label { font-size: 11px; font-family: var(--font-mono); color: var(--muted); text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 6px; }
+  .card-value { font-size: 1.25rem; font-weight: 600; font-family: var(--font-mono); }
+  .card-gain { font-size: 12px; color: var(--accent); margin-top: 3px; }
+
+  .chart-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 1.5rem; margin-bottom: 2rem; }
+  .chart-inner { position: relative; width: 100%; height: 280px; }
+
+  .invested-note {
+    background: var(--surface2); border-radius: 10px; padding: 0.9rem 1.1rem;
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+  }
+  .invested-note span:first-child { font-size: 13px; color: var(--muted); }
+  .invested-note span:last-child { font-family: var(--font-mono); font-size: 15px; color: var(--text); }
+
+  footer { margin-top: 3rem; font-size: 12px; color: var(--muted); line-height: 1.7; border-top: 1px solid var(--border); padding-top: 1.5rem; }
+</style>
+</head>
+<body>
+<div class="grain" aria-hidden="true"></div>
+<div class="wrap">
+
+  <header>
+    <p class="eyebrow">Investment Calculator</p>
+    <h1>แผนลงทุน<br><span>10 ปีข้างหน้า</span></h1>
+    <p class="subtitle">เปรียบเทียบผลตอบแทนแต่ละประเภทสินทรัพย์ — ปรับตัวเลขได้เลย</p>
+  </header>
+
+  <div class="inputs-grid">
+    <div class="field">
+      <label>เงินต้น (บาท)</label>
+      <input type="number" id="principal" value="100000" min="0" step="10000" />
+    </div>
+    <div class="field">
+      <label>ออมต่อเดือน (บาท)</label>
+      <input type="number" id="monthly" value="10000" min="0" step="1000" />
+    </div>
+  </div>
+
+  <div class="slider-row">
+    <div class="label-row">
+      <span>ระยะเวลาลงทุน</span>
+      <span id="years-out">10 ปี</span>
+    </div>
+    <input type="range" id="years" min="1" max="30" value="10" step="1" />
+  </div>
+
+  <div class="toggles" id="toggles"></div>
+  <div class="cards" id="cards"></div>
+
+  <div class="chart-wrap">
+    <div class="chart-inner">
+      <canvas id="myChart" role="img" aria-label="กราฟเปรียบเทียบผลตอบแทนแต่ละประเภทการลงทุน">กราฟเปรียบเทียบผลตอบแทนการลงทุน</canvas>
+    </div>
+  </div>
+
+  <div class="invested-note">
+    <span>เงินที่ลงทุนทั้งหมด (ต้นทุนจริง)</span>
+    <span id="invested-total">฿0</span>
+  </div>
+
+  <footer>
+    * ผลตอบแทนอ้างอิงจากค่าเฉลี่ยในอดีต: ฝากธนาคาร 1.5% | กองทุนรวมผสม 5% | หุ้นไทย SET 7% | S&P500 10% | ทอง 8% ต่อปี<br>
+    ไม่ใช่คำแนะนำการลงทุน — ผลตอบแทนในอดีตไม่ได้การันตีอนาคต
+  </footer>
+</div>
+
+<script>
+const strategies = [
+  { name: 'ฝากธนาคาร', rate: 0.015, color: '#378ADD' },
+  { name: 'กองทุนรวม',  rate: 0.05,  color: '#1D9E75' },
+  { name: 'หุ้นไทย SET', rate: 0.07,  color: '#EF9F27' },
+  { name: 'S&P500',      rate: 0.10,  color: '#D85A30' },
+  { name: 'ทอง',         rate: 0.08,  color: '#c8f060' },
+];
+
+const active = strategies.map(() => true);
+
+function calc(p, m, rate, yrs) {
+  let v = p;
+  for (let y = 0; y < yrs; y++)
+    for (let mo = 0; mo < 12; mo++)
+      v = v * (1 + rate / 12) + m;
+  return Math.round(v);
+}
+
+function fmt(n) {
+  if (n >= 1e6) return '฿' + (n / 1e6).toFixed(2) + ' ล้าน';
+  return '฿' + n.toLocaleString('th-TH');
+}
+
+const togglesEl = document.getElementById('toggles');
+strategies.forEach((s, i) => {
+  const btn = document.createElement('button');
+  btn.className = 'toggle-btn active';
+  btn.innerHTML = `<span class="dot" style="background:${s.color}"></span>${s.name}`;
+  btn.addEventListener('click', () => {
+    active[i] = !active[i];
+    btn.classList.toggle('active', active[i]);
+    update();
+  });
+  togglesEl.appendChild(btn);
+});
+
+let chart = null;
+
+function update() {
+  const p = parseFloat(document.getElementById('principal').value) || 0;
+  const m = parseFloat(document.getElementById('monthly').value) || 0;
+  const yrs = parseInt(document.getElementById('years').value) || 10;
+  document.getElementById('years-out').textContent = yrs + ' ปี';
+  const invested = Math.round(p + m * 12 * yrs);
+  document.getElementById('invested-total').textContent = fmt(invested);
+
+  const vis = strategies.map((s, i) => ({ ...s, show: active[i], total: calc(p, m, s.rate, yrs) })).filter(s => s.show);
+
+  document.getElementById('cards').innerHTML = vis.map(s => {
+    const gain = s.total - invested;
+    const pct = invested > 0 ? Math.round((gain / invested) * 100) : 0;
+    return `<div class="card">
+      <div class="card-label" style="border-left: 3px solid ${s.color}; padding-left: 8px;">${s.name}</div>
+      <div class="card-value">${fmt(s.total)}</div>
+      <div class="card-gain">+${pct}%</div>
+    </div>`;
+  }).join('');
+
+  const ctx = document.getElementById('myChart');
+  if (chart) chart.destroy();
+  chart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: vis.map(s => s.name),
+      datasets: [
+        { label: 'ต้นทุน', data: vis.map(() => invested), backgroundColor: 'rgba(255,255,255,0.07)', borderColor: 'rgba(255,255,255,0.15)', borderWidth: 1 },
+        { label: 'มูลค่าสุทธิ', data: vis.map(s => s.total), backgroundColor: vis.map(s => s.color + 'cc'), borderColor: vis.map(s => s.color), borderWidth: 1 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: c => ' ' + c.dataset.label + ': ' + fmt(c.parsed.y) } }
+      },
+      scales: {
+        y: { ticks: { callback: v => v >= 1e6 ? (v/1e6).toFixed(1)+'M' : v >= 1000 ? (v/1000).toFixed(0)+'K' : v, color: 'rgba(240,239,232,0.4)', font: { family: 'Space Mono', size: 11 } }, grid: { color: 'rgba(255,255,255,0.05)' }, border: { color: 'transparent' } },
+        x: { ticks: { color: 'rgba(240,239,232,0.5)', font: { family: 'Sarabun', size: 13 }, autoSkip: false }, grid: { display: false }, border: { color: 'transparent' } }
+      }
+    }
+  });
+}
+
+document.getElementById('principal').addEventListener('input', update);
+document.getElementById('monthly').addEventListener('input', update);
+document.getElementById('years').addEventListener('input', update);
+update();
+</script>
+</body>
+</html>
